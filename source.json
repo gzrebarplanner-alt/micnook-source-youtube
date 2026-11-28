@@ -2,7 +2,7 @@
   "protocol": 1,
   "id": "youtube",
   "name": "YouTube",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "author": "MicNook contributors",
   "homepage": "https://github.com/gzrebarplanner-alt/micnook-source-youtube",
   "terms": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/blob/main/TERMS.md",

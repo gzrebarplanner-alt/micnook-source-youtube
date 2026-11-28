@@ -1,0 +1,5 @@
+# Windows：C 執行階段靜態連結進 source-youtube.exe，不靠電腦上裝的「Visual C++ 可轉散發套件」。
+# 沒裝的電腦啟動就失敗（結束代碼 -1073741515 = 0xC0000135 找不到 vcruntime140.dll；MicNook 回報 adce710c，1.0.10 修正）。
+# MicNook 主程式由 tauri-build 預設靜態連結，所以主程式開得起來、只有來源程式開不起來。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
