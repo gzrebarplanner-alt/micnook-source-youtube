@@ -1,7 +1,7 @@
 {
   "protocol": 1,
   "id": "bilibili",
-  "name": "B 站",
+  "name": "bilibili",
   "version": "1.0.0",
   "author": "MicNook contributors",
   "homepage": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/tree/main/bilibili",
