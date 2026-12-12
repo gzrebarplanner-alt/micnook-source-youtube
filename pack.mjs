@@ -36,7 +36,7 @@ fs.copyFileSync(path.join(DIR, "LICENSE"), path.join(stage, "LICENSE"));
 
 const zip = path.join(DIR, "dist", `${src.zip}-${manifest.version}.zip`);
 fs.rmSync(zip, { force: true });
-const z = spawnSync("powershell", ["-NoProfile", "-Command", `Compress-Archive -Path '${stage}\*' -DestinationPath '${zip}'`], { stdio: "inherit" });
+const z = spawnSync("powershell", ["-NoProfile", "-Command", `Compress-Archive -Path '${stage}\\*' -DestinationPath '${zip}'`], { stdio: "inherit" });
 if (z.status !== 0) process.exit(1);
 fs.rmSync(stage, { recursive: true, force: true });
 console.log(`已打包：${zip}`);
