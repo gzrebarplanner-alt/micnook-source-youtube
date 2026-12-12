@@ -1,6 +1,8 @@
 //! MicNook 的「網址」匯入來源（protocol 1）：YouTube、B 站以外的網址（SoundCloud、Niconico、直接的 mp3／mp4 連結…），
 //! 用 yt-dlp 讀資訊、下載。App 把「其他來源都不認得的網址」交給它（source.json 的 urlHosts 是 "*"）。
-//! - 歌曲來源寫成 web:<網址的 SHA-256 前 16 碼>；網址記在資料夾的 web-urls.json（之後下載影片、重新匯入時查回來）
+//! - 歌曲來源寫成 web:u<網址的 base64url>：網址跟著編號走，線上包廂的其他人、別台電腦都能用同一個編號匯入（只接受公開連結）。
+//!   網址太長（編號會超過 MAX_REF 字）就寫成 web:h<SHA-256 前 16 碼>，網址只記在這台的 web-urls.json（別人沒辦法準備）
+//! - 先拿掉 utm_*、fbclid 這類追蹤參數（編號短一點，也少帶一點跟歌無關的東西）
 //! - 有加密、訂閱保護的音樂平台（網易雲、QQ 音樂、Spotify…）一律不處理：破解有法律風險（App 也會先擋）
 //! - 錯誤分得比較細（web_login、web_blocked…），App 照代碼翻成五種語言的白話；這裡的訊息只是備用（中文／英文）
 
@@ -39,12 +41,62 @@ pub fn blocked(url: &str) -> bool {
     BLOCKED.iter().any(|b| h == *b || h.ends_with(&format!(".{b}")))
 }
 
-/// 網址 → 歌曲來源編號（去掉 #後面的部分；其他照原樣，網站自己的參數可能就是影片編號）
-pub fn ref_of(url: &str) -> String {
+/// 編號最長幾個字（線上包廂的佇列收 200 字以內；歌曲資料夾名稱也不要太長）
+const MAX_REF: usize = 128;
+/// 跟歌無關的追蹤參數
+const TRACKING: &[&str] = &["fbclid", "gclid", "igshid", "igsh", "si", "mc_cid", "mc_eid", "spm"];
+
+/// 去掉 # 後面的部分與追蹤參數；其他參數照原樣（網站自己的參數可能就是影片編號）
+pub fn clean_url(url: &str) -> String {
     let u = url.trim();
     let u = u.split('#').next().unwrap_or(u);
+    let Some((base, query)) = u.split_once('?') else { return u.to_string() };
+    let keep: Vec<&str> = query
+        .split('&')
+        .filter(|kv| {
+            let k = kv.split('=').next().unwrap_or("").to_ascii_lowercase();
+            !k.is_empty() && !k.starts_with("utm_") && !TRACKING.contains(&k.as_str())
+        })
+        .collect();
+    if keep.is_empty() { base.to_string() } else { format!("{base}?{}", keep.join("&")) }
+}
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+fn b64url(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..=c.len() {
+            out.push(B64[(n >> (18 - 6 * i) & 63) as usize] as char);
+        }
+    }
+    out
+}
+fn unb64url(s: &str) -> Option<Vec<u8>> {
+    let mut bits = 0u32;
+    let mut n = 0;
+    let mut out = Vec::new();
+    for ch in s.bytes() {
+        let v = B64.iter().position(|&b| b == ch)? as u32;
+        bits = bits << 6 | v;
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            out.push((bits >> n & 0xff) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// 網址 → 歌曲來源編號：web:u<網址>；太長就 web:h<雜湊>（只有這台查得到）
+pub fn ref_of(url: &str) -> String {
+    let u = clean_url(url);
+    let r = format!("web:u{}", b64url(u.as_bytes()));
+    if r.len() <= MAX_REF {
+        return r;
+    }
     let h = Sha256::digest(u.as_bytes());
-    format!("web:{}", h.iter().take(8).map(|b| format!("{b:02x}")).collect::<String>())
+    format!("web:h{}", h.iter().take(8).map(|b| format!("{b:02x}")).collect::<String>())
 }
 
 fn urls_file(data: &Path) -> PathBuf {
@@ -63,11 +115,16 @@ fn remember(data: &Path, r: &str, url: &str) {
     let _ = std::fs::write(urls_file(data), serde_json::to_vec_pretty(&m).unwrap_or_default());
 }
 
-/// input／ref → 網址：web:<編號> 查 web-urls.json；網址照原樣
+/// input／ref → 網址：web:u 直接解開；web:h（和 1.0.0 之前寫成 web:<雜湊> 的）查 web-urls.json；網址照原樣
 fn url_of(ctx: &Ctx, input: &str) -> R<String> {
     let input = input.trim();
+    if let Some(enc) = input.strip_prefix("web:u") {
+        let url = unb64url(enc).and_then(|b| String::from_utf8(b).ok()).filter(|u| u.starts_with("http://") || u.starts_with("https://"));
+        let url = url.ok_or_else(|| Fail("not_found", ctx.t("這首的網址壞掉了，請重新貼一次", "The link for this song is broken. Please paste it again.")))?;
+        return if blocked(&url) { Err(drm(ctx)) } else { Ok(url) };
+    }
     if input.starts_with("web:") {
-        return load_urls(&ctx.data).get(input).cloned().ok_or_else(|| Fail("not_found", ctx.t("找不到這首的網址，請重新貼一次", "The link for this song is missing. Please paste it again.")));
+        return load_urls(&ctx.data).get(input).cloned().ok_or_else(|| Fail("not_found", ctx.t("這首的網址只記在原本匯入的那台電腦，請在這台重新貼一次", "This song's link is only saved on the computer that imported it. Paste it again here.")));
     }
     if !(input.starts_with("http://") || input.starts_with("https://")) {
         return Err(Fail("web_no_media", ctx.t("這不是網址", "This isn't a link")));
@@ -121,7 +178,10 @@ fn meta(ctx: &Ctx, a: &Value) -> R<Value> {
     // 清單裡的那一首有自己的網址就用它（下次直接抓那一首）
     let page = if playlist { s("webpage_url").or_else(|| s("url")).unwrap_or(url.clone()) } else { url.clone() };
     let r = ref_of(&page);
-    remember(&ctx.data, &r, &page);
+    // web:h 的網址只記在這台
+    if r.starts_with("web:h") {
+        remember(&ctx.data, &r, &clean_url(&page));
+    }
     let title = s("track").or_else(|| s("title")).unwrap_or_else(|| file_title(&page));
     Ok(json!({
         "ref": r,
@@ -196,11 +256,38 @@ mod tests {
     }
 
     #[test]
-    fn 編號固定_去掉井號後面() {
+    fn 編號帶著網址_去掉井號與追蹤參數() {
         let a = ref_of("https://soundcloud.com/forss/flickermood");
-        assert!(a.starts_with("web:") && a.len() == 4 + 16);
+        assert!(a.starts_with("web:u"));
         assert_eq!(a, ref_of("https://soundcloud.com/forss/flickermood#t=0:30"));
+        assert_eq!(a, ref_of("https://soundcloud.com/forss/flickermood?utm_source=x&si=abc"));
         assert_ne!(a, ref_of("https://soundcloud.com/forss/other"));
+        // 解回同一個網址（任何一台都能用這個編號匯入）
+        let c = ctx();
+        assert_eq!(url_of(&c, &a).ok().as_deref(), Some("https://soundcloud.com/forss/flickermood"));
+        let b = ref_of("https://www.nicovideo.jp/watch/sm9?ref=x&from=30");
+        assert_eq!(url_of(&c, &b).ok().as_deref(), Some("https://www.nicovideo.jp/watch/sm9?ref=x&from=30"));
+        // 編號只用英數、- 與 _（歌曲資料夾名稱不用換字）
+        assert!(a[5..].chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'));
+    }
+
+    #[test]
+    fn 太長的網址用雜湊_只有這台查得到() {
+        let long = format!("https://example.com/a.mp3?token={}", "x".repeat(200));
+        let r = ref_of(&long);
+        assert!(r.starts_with("web:h") && r.len() == 5 + 16);
+        assert!(r.len() <= MAX_REF);
+        assert!(ref_of("https://example.com/a.mp3").len() <= MAX_REF);
+    }
+
+    #[test]
+    fn base64url_來回() {
+        for s in ["", "a", "ab", "abc", "abcd", "https://例子.tw/歌?x=1"] {
+            assert_eq!(unb64url(&b64url(s.as_bytes())).as_deref(), Some(s.as_bytes()));
+        }
+        // 解開的網址在擋下名單上：一樣擋
+        let r = format!("web:u{}", b64url(b"https://music.163.com/song?id=1"));
+        assert_eq!(url_of(&ctx(), &r).err().map(|f| f.0), Some("web_drm"));
     }
 
     #[test]

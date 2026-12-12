@@ -6,7 +6,8 @@
 - `urlHosts` 是 `"*"`：MicNook 只把**其他來源都不認得的網址**交給它
 - 讀資料、下載用 yt-dlp（跟 YouTube 來源同一套程式，在這個 repo 的 `src/lib.rs`）；不登入、不用 cookies
 - 有加密或訂閱保護的音樂平台（網易雲、QQ 音樂、酷狗、Spotify、Apple Music、KKBOX…）一律不處理
-- 歌曲來源寫成 `web:<網址的 SHA-256 前 16 碼>`，網址記在資料夾的 `web-urls.json`
+- 歌曲來源寫成 `web:u<網址的 base64url>`（先拿掉 utm_*、fbclid 這類追蹤參數）：線上包廂的其他人、別台電腦都能用同一個編號匯入。
+  網址太長（編號超過 128 字）時寫成 `web:h<雜湊>`，網址只記在這台的 `web-urls.json`
 - 介面規格：MicNook 的 `docs/sources.md`（protocol 1）；設計：MicNook 的 `docs/import-url.md`
 
 ## 打包與發版
