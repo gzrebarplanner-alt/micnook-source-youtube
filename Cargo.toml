@@ -1,17 +1,18 @@
 [package]
 name = "source-youtube"
-version = "1.0.10"
+version = "1.0.11"
 description = "MicNook 的 YouTube 匯入來源（另外散布的擴充，見 README）"
 edition = "2024"
 license = "MIT"
 
+# 兩個來源：src/main.rs（YouTube，執行檔 source-youtube）、src/bin/source-bilibili.rs（B 站）；共用的在 src/lib.rs
+
 [dependencies]
 serde_json = "1"
-# 第一次使用時下載 yt-dlp
-ureq = "3"
-
-# Windows：下載 python.org 的 embeddable Python（解開 zip、核對 SHA-256）
-[target.'cfg(windows)'.dependencies]
+# 第一次使用時下載 yt-dlp；B 站的搜尋 API
+ureq = { version = "3", features = ["json"] }
+# Windows：下載 python.org 的 embeddable Python（解開 zip、核對 SHA-256）；
+# GitHub 連不上時把 PyPI 鏡像的 yt-dlp wheel 組成 zipapp
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
 

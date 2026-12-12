@@ -1,0 +1,28 @@
+{
+  "protocol": 1,
+  "id": "bilibili",
+  "name": "B 站",
+  "version": "1.0.0",
+  "author": "MicNook contributors",
+  "homepage": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/tree/main/bilibili",
+  "terms": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/blob/main/bilibili/TERMS.md",
+  "exec": "source-bilibili.exe",
+  "execMacos": "source-bilibili-macos",
+  "prefixes": ["bili"],
+  "urlHosts": ["bilibili.com", "www.bilibili.com", "m.bilibili.com", "b23.tv"],
+  "capabilities": ["search", "meta", "audio", "video"],
+  "summary": {
+    "zh-Hant": "搜尋 B 站（bilibili），用 yt-dlp 下載影片的音訊與畫面",
+    "zh-Hans": "搜索 B 站（bilibili），用 yt-dlp 下载视频的音频与画面",
+    "en": "Searches Bilibili and downloads a video's audio and picture with yt-dlp",
+    "ja": "bilibili を検索し、yt-dlp で動画の音声と映像をダウンロードします",
+    "ko": "bilibili를 검색하고 yt-dlp로 영상의 오디오와 화면을 내려받습니다"
+  },
+  "willDownload": {
+    "zh-Hant": "裝好後就在背景下載 yt-dlp（Windows 另外下載 Python，共約 20 MB；Mac 約 25～40 MB），之後每幾天自動更新。先試 GitHub 與 python.org，連不上時改用國內鏡像（清華、阿里雲 PyPI、npmmirror），檔案都會核對",
+    "zh-Hans": "装好后就在后台下载 yt-dlp（Windows 另外下载 Python，共约 20 MB；Mac 约 25～40 MB），之后每几天自动更新。先试 GitHub 与 python.org，连不上时改用国内镜像（清华、阿里云 PyPI、npmmirror），文件都会校验",
+    "en": "Downloads yt-dlp in the background right after it’s installed (on Windows also Python, about 20 MB in total; about 25–40 MB on Mac), and updates it every few days. Tries GitHub and python.org first, then mirrors in China (Tsinghua and Aliyun PyPI, npmmirror); every file is checked",
+    "ja": "インストール後すぐにバックグラウンドで yt-dlp をダウンロードし（Windows では Python も、合計約 20 MB。Mac は約 25～40 MB）、その後数日ごとに更新します。まず GitHub と python.org を試し、つながらない場合は中国国内のミラー（清華・阿里雲 PyPI、npmmirror）を使います。ファイルはすべて検証します",
+    "ko": "설치하면 바로 백그라운드에서 yt-dlp를 내려받고(Windows는 Python도 함께, 합계 약 20MB / Mac은 약 25~40MB), 이후 며칠마다 업데이트합니다. 먼저 GitHub와 python.org를 시도하고, 연결되지 않으면 중국 내 미러(칭화·알리윈 PyPI, npmmirror)를 사용합니다. 모든 파일을 검증합니다"
+  }
+}

@@ -1,7 +1,8 @@
-// 發版的第二段：GitHub Actions 發的是草稿 Release（release.yml），在 Windows 上把 zip 裡的 source-youtube.exe
+// 發版的第二段：GitHub Actions 發的是草稿 Release（release.yml），在 Windows 上把 zip 裡的執行檔
 // 補上程式碼簽章、換回草稿、再發佈。最後印出 catalog.json 要填的 SHA-256 與大小（catalog.json 還是手動改）。
 //
-//   node sign-release.mjs <版本>     例如 node sign-release.mjs 1.0.8
+//   node sign-release.mjs <版本>             YouTube 來源，例如 node sign-release.mjs 1.0.8
+//   node sign-release.mjs <版本> bilibili    B 站來源
 //
 // 起因：Windows 11 的「智慧型應用程式控制」擋掉沒有簽章的 source-youtube.exe（os error 4551，MicNook 回報 d497aa48）。
 // 簽章借用 MicNook 的 app/scripts/sign.mjs（Certum 雲端憑證）：要先打開 SimplySign Desktop、用手機 App 的動態碼登入。
@@ -11,19 +12,20 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-const DIR = path.dirname(fileURLToPath(import.meta.url));
+import { DIR, pick } from "./sources.mjs";
+const src = pick(process.argv[3]);
 const REPO = "gzrebarplanner-alt/micnook-source-youtube";
 const APP_SIGN = path.join(DIR, "..", "Any KAREOKIE", "app", "scripts", "sign.mjs");
 const { certAvailable, sign, verify } = await import(pathToFileURL(APP_SIGN).href);
 
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
-  console.error("用法：node sign-release.mjs <版本>");
+  console.error("用法：node sign-release.mjs <版本> [bilibili]");
   process.exit(1);
 }
-const manifest = JSON.parse(fs.readFileSync(path.join(DIR, "source.json"), "utf8"));
+const manifest = JSON.parse(fs.readFileSync(path.join(src.dir, "source.json"), "utf8"));
 if (manifest.version !== version) {
   console.error(`source.json 的版本是 ${manifest.version}，不是 ${version}`);
   process.exit(1);
@@ -39,8 +41,8 @@ const sh = (cmd, args) => {
 };
 const ps = (script) => sh("powershell", ["-NoProfile", "-Command", script]);
 
-const tag = `v${version}`;
-const name = `micnook-source-youtube-${version}.zip`;
+const tag = `${src.tag}${version}`;
+const name = `${src.zip}-${version}.zip`;
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "sign-source-"));
 const zip = path.join(work, name);
 const stage = path.join(work, "stage");
