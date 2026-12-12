@@ -38,6 +38,25 @@
       "download": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/releases/download/bilibili-v1.0.0/micnook-source-bilibili-1.0.0.zip",
       "sha256": "0194b78f8c9da7900c326fb6b0d40abe72a1c1829588368501967bfcf8b3be46",
       "size": 2152262
+    },
+    {
+      "id": "web",
+      "name": "Web",
+      "version": "1.0.0",
+      "author": "MicNook contributors",
+      "license": "MIT",
+      "summary": {
+        "zh-Hant": "貼上 YouTube、B 站以外的網址（SoundCloud、Niconico、直接的 mp3／mp4 連結…），用 yt-dlp 下載音訊與畫面",
+        "zh-Hans": "粘贴 YouTube、B 站以外的网址（SoundCloud、Niconico、直接的 mp3／mp4 链接…），用 yt-dlp 下载音频与画面",
+        "en": "Paste links from sites other than YouTube and Bilibili (SoundCloud, Niconico, direct mp3/mp4 links…) and download the audio and picture with yt-dlp",
+        "ja": "YouTube・bilibili 以外のリンク（SoundCloud、ニコニコ、mp3／mp4 の直接リンクなど）を貼り付けて、yt-dlp で音声と映像をダウンロードします",
+        "ko": "YouTube·bilibili 외의 링크(SoundCloud, 니코니코, mp3/mp4 직접 링크 등)를 붙여넣으면 yt-dlp로 오디오와 화면을 내려받습니다"
+      },
+      "homepage": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/tree/main/web",
+      "terms": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/blob/main/web/TERMS.md",
+      "download": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/releases/download/web-v1.0.0/micnook-source-web-1.0.0.zip",
+      "sha256": "c9fac681d9d34a68ca54807d41b021d42046f7c2563a9b998c389526d331ec17",
+      "size": 2144929
     }
   ]
 }
