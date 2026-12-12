@@ -4,7 +4,7 @@
     {
       "id": "youtube",
       "name": "YouTube",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "author": "MicNook contributors",
       "license": "MIT",
       "summary": {
@@ -16,9 +16,28 @@
       },
       "homepage": "https://github.com/gzrebarplanner-alt/micnook-source-youtube",
       "terms": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/blob/main/TERMS.md",
-      "download": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/releases/download/v1.0.10/micnook-source-youtube-1.0.10.zip",
-      "sha256": "dbb17daf6a504063a450c3596430659ad2b88c6232b0d17adfb04172f34c0f76",
-      "size": 2032859
+      "download": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/releases/download/v1.0.11/micnook-source-youtube-1.0.11.zip",
+      "sha256": "2feeecc204728baf8d081b46bbdbba5a207f08f81d0a6e7ddce15433b33cd999",
+      "size": 2124506
+    },
+    {
+      "id": "bilibili",
+      "name": "bilibili",
+      "version": "1.0.0",
+      "author": "MicNook contributors",
+      "license": "MIT",
+      "summary": {
+        "zh-Hant": "搜尋 B 站（bilibili），用 yt-dlp 下載影片的音訊與畫面",
+        "zh-Hans": "搜索 B 站（bilibili），用 yt-dlp 下载视频的音频与画面",
+        "en": "Searches Bilibili and downloads a video's audio and picture with yt-dlp",
+        "ja": "bilibili を検索し、yt-dlp で動画の音声と映像をダウンロードします",
+        "ko": "bilibili를 검색하고 yt-dlp로 영상의 오디오와 화면을 내려받습니다"
+      },
+      "homepage": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/tree/main/bilibili",
+      "terms": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/blob/main/bilibili/TERMS.md",
+      "download": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/releases/download/bilibili-v1.0.0/micnook-source-bilibili-1.0.0.zip",
+      "sha256": "0194b78f8c9da7900c326fb6b0d40abe72a1c1829588368501967bfcf8b3be46",
+      "size": 2152262
     }
   ]
 }
