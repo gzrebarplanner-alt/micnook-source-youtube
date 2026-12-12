@@ -1,16 +1,17 @@
 # 發版：推標籤（要跟 source.json 的 version 一樣）就在 GitHub 上編 Windows 與 Mac 兩個執行檔、打包 zip、發 Release。
 #   v<版本>           YouTube 來源（source.json）
 #   bilibili-v<版本>  B 站來源（bilibili/source.json）
+#   web-v<版本>       網址來源（web/source.json）
 # Mac（Apple 晶片）的執行檔只能在 Mac 上編，所以分兩段：macos 先編好傳給 windows，windows 跑 pack.mjs 打包。
 # Mac 用 Intel 的機器交叉編譯成 Apple 晶片版（編出來一樣）：GitHub 的 Apple 晶片機器常常排不到，
 # 1.0.6 連三次排隊 15 分鐘被取消（Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times）
-# 發的是草稿：Windows 上跑 node sign-release.mjs <版本> [bilibili] 替執行檔簽章、換掉 zip 再發佈（智慧型應用程式控制會擋沒簽章的執行檔）。
+# 發的是草稿：Windows 上跑 node sign-release.mjs <版本> [bilibili|web] 替執行檔簽章、換掉 zip 再發佈（智慧型應用程式控制會擋沒簽章的執行檔）。
 # catalog.json 不在這裡改：簽完 sign-release.mjs 會印出 SHA-256 與大小，再手動更新。
 name: release
 
 on:
   push:
-    tags: ["v*", "bilibili-v*"]
+    tags: ["v*", "bilibili-v*", "web-v*"]
 
 permissions:
   contents: write
@@ -28,6 +29,7 @@ jobs:
           path: |
             target/aarch64-apple-darwin/release/source-youtube
             target/aarch64-apple-darwin/release/source-bilibili
+            target/aarch64-apple-darwin/release/source-web
           if-no-files-found: error
 
   pack:
@@ -43,7 +45,8 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if ($tag.StartsWith("bilibili-v")) { $src = "bilibili"; $dir = "bilibili"; $bin = "source-bilibili"; $zip = "micnook-source-bilibili"; $title = "B 站匯入來源"; $prefix = "bilibili-v" }
+          if ($tag.StartsWith("web-v")) { $src = "web"; $dir = "web"; $bin = "source-web"; $zip = "micnook-source-web"; $title = "網址匯入來源"; $prefix = "web-v" }
+          elseif ($tag.StartsWith("bilibili-v")) { $src = "bilibili"; $dir = "bilibili"; $bin = "source-bilibili"; $zip = "micnook-source-bilibili"; $title = "B 站匯入來源"; $prefix = "bilibili-v" }
           else { $src = "youtube"; $dir = "."; $bin = "source-youtube"; $zip = "micnook-source-youtube"; $title = "YouTube 匯入來源"; $prefix = "v" }
           $v = (Get-Content "$dir/source.json" -Raw | ConvertFrom-Json).version
           if ("$prefix$v" -ne $tag) { throw "標籤 $tag 跟 $dir/source.json 的 $v 不一樣" }

@@ -10,7 +10,7 @@ use std::time::Duration;
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
 fn main() {
-    source_youtube::serve(Site { zh: "B 站", en: "Bilibili" }, "micnook-source-bilibili", |ctx, op, args| match op {
+    source_youtube::serve(Site { zh: "B 站", en: "Bilibili", classify: None }, "micnook-source-bilibili", |ctx, op, args| match op {
         "search" => search(ctx, args),
         "meta" => meta(ctx, args),
         "audio" => audio(ctx, args),
@@ -186,7 +186,7 @@ mod tests {
     use super::*;
 
     fn ctx() -> Ctx {
-        Ctx { data: PathBuf::new(), ffmpeg: None, zh: true, site: Site { zh: "B 站", en: "Bilibili" } }
+        Ctx { data: PathBuf::new(), ffmpeg: None, zh: true, site: Site { zh: "B 站", en: "Bilibili", classify: None } }
     }
 
     #[test]

@@ -6,7 +6,7 @@ use source_youtube::{Ctx, Fail, R, Site, fetch, parse, ytdlp};
 use std::path::PathBuf;
 
 fn main() {
-    source_youtube::serve(Site { zh: "YouTube", en: "YouTube" }, "any-kareokie-source-youtube", |ctx, op, args| match op {
+    source_youtube::serve(Site { zh: "YouTube", en: "YouTube", classify: None }, "any-kareokie-source-youtube", |ctx, op, args| match op {
         "search" => search(ctx, args),
         "meta" => meta(ctx, args),
         "playlist" => playlist(ctx, args),

@@ -42,6 +42,8 @@ fn mirror_only() -> bool {
 pub struct Site {
     pub zh: &'static str,
     pub en: &'static str,
+    /// 這個網站自己的錯誤分類（網址來源分得比較細）；None 用共用的 classify
+    pub classify: Option<fn(&Ctx, &str) -> Fail>,
 }
 
 pub struct Ctx {
@@ -92,6 +94,17 @@ impl Ctx {
     }
     fn ytdlp(&self) -> PathBuf {
         self.data.join(YTDLP)
+    }
+    /// yt-dlp 的錯誤 → 代碼＋訊息（網站自己的分類優先）
+    pub fn fail(&self, err: &str) -> Fail {
+        match self.site.classify {
+            Some(f) => f(self, err),
+            None => classify(self, err),
+        }
+    }
+    /// 測試用
+    pub fn for_test(zh: bool, site: Site) -> Ctx {
+        Ctx { data: PathBuf::new(), ffmpeg: None, zh, site }
     }
 }
 
@@ -384,7 +397,7 @@ pub fn ytdlp(ctx: &Ctx, args: &[&str]) -> R<Output> {
     if o.status.success() {
         return Ok(o);
     }
-    Err(classify(ctx, &String::from_utf8_lossy(&o.stderr)))
+    Err(ctx.fail(&String::from_utf8_lossy(&o.stderr)))
 }
 
 pub fn classify(ctx: &Ctx, err: &str) -> Fail {
@@ -453,7 +466,7 @@ pub fn fetch(ctx: &Ctx, dir: &Path, stem: &str, format: &[&str], url: &str) -> R
     let status = child.wait().map_err(|e| Fail("internal", e.to_string()))?;
     let err = errs.join().unwrap_or_default();
     if !status.success() {
-        return Err(classify(ctx, &err));
+        return Err(ctx.fail(&err));
     }
     std::fs::read_dir(dir)
         .map_err(|e| Fail("internal", e.to_string()))?
@@ -488,7 +501,7 @@ pub fn audio(ctx: &Ctx, a: &Value, url: &str) -> R<Value> {
 mod tests {
     use super::*;
 
-    pub(crate) const YT: Site = Site { zh: "YouTube", en: "YouTube" };
+    pub(crate) const YT: Site = Site { zh: "YouTube", en: "YouTube", classify: None };
 
     fn code(err: &str) -> &'static str {
         classify(&Ctx { data: PathBuf::new(), ffmpeg: None, zh: true, site: YT }, err).0
@@ -524,7 +537,7 @@ mod tests {
 
     #[test]
     fn b站的錯誤() {
-        let bili = Ctx { data: PathBuf::new(), ffmpeg: None, zh: true, site: Site { zh: "B 站", en: "Bilibili" } };
+        let bili = Ctx { data: PathBuf::new(), ffmpeg: None, zh: true, site: Site { zh: "B 站", en: "Bilibili", classify: None } };
         let f = classify(&bili, "ERROR: [BiliBili] BV1xx: HTTP Error 412: Precondition Failed");
         assert_eq!((f.0, f.1.contains("B 站")), ("network", true));
         assert_eq!(classify(&bili, "ERROR: [BiliBili] BV1xx: This video is only available for premium members").0, "unavailable");
