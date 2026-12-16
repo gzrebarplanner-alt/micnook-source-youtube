@@ -93,10 +93,30 @@ fn playlist(ctx: &Ctx, a: &Value) -> R<Value> {
     Ok(json!({ "title": j["title"].as_str().unwrap_or_default(), "hits": hits, "total": total }))
 }
 
+/// 頻道頁、播放清單頁（不是一支影片）：/@名字、/channel/、/c/、/user/、/playlist（沒有 v=）。先擋，不叫 yt-dlp 去讀整個頻道
+fn not_a_video(url: &str) -> bool {
+    let Some(rest) = url.split_once("://").map(|(_, r)| r) else { return false };
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    if !host.to_ascii_lowercase().ends_with("youtube.com") {
+        return false;
+    }
+    let path = path.split('#').next().unwrap_or(path);
+    let (p, query) = path.split_once('?').unwrap_or((path, ""));
+    let has_v = query.split('&').any(|kv| kv.starts_with("v="));
+    !has_v && (p.starts_with('@') || p.starts_with("channel/") || p.starts_with("c/") || p.starts_with("user/") || p == "playlist" || p.is_empty())
+}
+
 fn meta(ctx: &Ctx, a: &Value) -> R<Value> {
     let url = url_of(a["input"].as_str().unwrap_or(""));
+    if not_a_video(&url) {
+        return Err(not_video(ctx));
+    }
     let o = ytdlp(ctx, &["-J", "--no-playlist", "--no-warnings", &url])?;
     let j = parse(ctx, &o)?;
+    // 頻道頁、播放清單頁（沒有 v=）：不是一支影片
+    if j["_type"].as_str() == Some("playlist") {
+        return Err(not_video(ctx));
+    }
     if j["is_live"].as_bool().unwrap_or(false) {
         return Err(Fail("live", ctx.t("直播無法匯入", "Live streams can't be imported")));
     }
@@ -112,6 +132,29 @@ fn meta(ctx: &Ctx, a: &Value) -> R<Value> {
         "thumbnail": s("thumbnail"),
         "url": s("webpage_url").unwrap_or(url),
     }))
+}
+
+fn not_video(ctx: &Ctx) -> Fail {
+    Fail("not_video", ctx.t("這是頻道或播放清單的網址，不是一支影片。請打開要唱的那支影片，再複製它的網址", "This is a channel or playlist link, not a single video. Open the video you want, then copy its link."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 頻道頁_播放清單頁不是一支影片() {
+        assert!(not_a_video("https://www.youtube.com/@YouTube"));
+        assert!(not_a_video("https://www.youtube.com/@YouTube/videos"));
+        assert!(not_a_video("https://www.youtube.com/channel/UCxxxx"));
+        assert!(not_a_video("https://www.youtube.com/playlist?list=PLxxxx"));
+        assert!(not_a_video("https://www.youtube.com/"));
+        assert!(!not_a_video("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        assert!(!not_a_video("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLxxxx"));
+        assert!(!not_a_video("https://youtu.be/dQw4w9WgXcQ"));
+        assert!(!not_a_video("https://www.youtube.com/shorts/abcdefghijk"));
+        assert!(!not_a_video("yt:dQw4w9WgXcQ"));
+    }
 }
 
 /// 最高位元率的音訊（不重新編碼）

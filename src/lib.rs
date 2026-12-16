@@ -421,15 +421,28 @@ pub fn classify(ctx: &Ctx, err: &str) -> Fail {
     if e.contains("not a bot") {
         return Fail("network", ctx.t(&format!("{s} 暫時把你的網路當成機器人，不讓下載。請過一陣子再試，或換個網路（例如關掉 VPN、改用手機熱點）"), &format!("{s} is treating your network as a bot right now. Try again later, or switch networks (for example, turn off your VPN).")));
     }
-    if e.contains("is live") || e.contains("live event") {
-        Fail("live", ctx.t("直播無法匯入", "Live streams can't be imported"))
+    // 下面這些代碼新版 App 照代碼翻成五種語言的白話（App 的 locales/errors.ts err.v_<代碼>）；這裡的中文、英文給舊版 App 顯示。
+    // 順序有關係：私人影片的訊息有「sign in」、地區限制的有「video unavailable」，要先比
+    if e.contains("truncated") || e.contains("incomplete youtube id") || e.contains("unsupported url") {
+        // 影片代碼少了幾碼（複製時沒選到整段）：2026-12-16 回報 bf312f1a 直接顯示 yt-dlp 的英文
+        Fail("bad_url", ctx.t(&format!("網址好像少了一段。請在 {s} 按「分享」→「複製連結」，再貼一次完整的網址"), &format!("This link looks cut off. On {s}, tap Share → Copy link, then paste the full link again.")))
+    } else if e.contains("is live") || e.contains("live event") {
+        Fail("live", ctx.t("直播無法匯入，等直播結束、有重播後再試", "Live streams can't be imported. Try again after it ends and a replay is up."))
+    } else if e.contains("private video") || e.contains("is private") {
+        Fail("private", ctx.t("這是私人影片，只有上傳的人看得到，MicNook 沒辦法匯入。請換一支公開的影片", "This is a private video that only the uploader can see. Please pick a public video."))
+    } else if e.contains("members-only") || e.contains("join this channel") || e.contains("members only") {
+        Fail("members_only", ctx.t("這支影片只有頻道會員看得到，MicNook 沒辦法匯入。請換一支公開的影片", "This video is for channel members only. Please pick a public video."))
     } else if e.contains("premium") || e.contains("大会员") || e.contains("付费") || e.contains("充电") {
         // B 站：大會員、付費、充電專屬
         Fail("unavailable", ctx.t("這支影片要付費會員才能看", "This video is for paying members only"))
-    } else if e.contains("video unavailable") || e.contains("is unavailable") || e.contains("not available") || e.contains("removed") || e.contains("does not exist") {
-        Fail("not_found", ctx.t("找不到這支影片（可能已刪除或設為私人）", "This video isn't available (it may have been removed or made private)"))
-    } else if e.contains("sign in") || e.contains("your age") || e.contains("age-restricted") || e.contains("age restricted") || e.contains("private") || e.contains("country") || e.contains("region") || e.contains("geo") {
-        Fail("unavailable", ctx.t("這支影片有觀看限制（登入、年齡或地區）", "This video is restricted (sign-in, age or region)"))
+    } else if e.contains("your age") || e.contains("age-restricted") || e.contains("age restricted") || e.contains("inappropriate for some users") {
+        Fail("age_restricted", ctx.t("這支影片有年齡限制，要登入才能看，MicNook 沒辦法替你登入。請換一支沒有年齡限制的影片", "This video is age-restricted and needs you to sign in, which MicNook can't do for you. Please pick another video."))
+    } else if e.contains("in your country") || e.contains("geo") || e.contains("region") || e.contains("country") {
+        Fail("region_locked", ctx.t("這支影片在你所在的地區不能播放。請換一支影片", "This video isn't available where you are. Please pick another video."))
+    } else if e.contains("video unavailable") || e.contains("is unavailable") || e.contains("not available") || e.contains("removed") || e.contains("does not exist") || e.contains("terminated") {
+        Fail("not_found", ctx.t("找不到這支影片，可能已經刪除了。請確認網址，或換一支影片", "This video isn't available. It may have been removed. Check the link or pick another video."))
+    } else if e.contains("sign in") {
+        Fail("unavailable", ctx.t("這支影片要登入才能看，MicNook 沒辦法替你登入。請換一支影片", "This video needs you to sign in, which MicNook can't do for you. Please pick another video."))
     } else if e.contains("unable to download") || e.contains("timed out") || e.contains("connection") || e.contains("getaddrinfo") {
         Fail("network", ctx.t(&format!("連不上 {s}，請確認網路"), &format!("Couldn't reach {s}. Check your connection.")))
     } else {
@@ -527,7 +540,7 @@ mod tests {
         // 「webpage」裡有 age，不能當成年齡限制
         assert_eq!(code("ERROR: Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>"), "network");
         assert_eq!(code("ERROR: [youtube] abc: Read timed out."), "network");
-        assert_eq!(code("ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users."), "unavailable");
+        assert_eq!(code("ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users."), "age_restricted");
         // YouTube 把網路當成機器人：不是影片的觀看限制
         assert_eq!(code("ERROR: [youtube] abc: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser or --cookies for the authentication."), "network");
         assert_eq!(code("ERROR: [youtube] abc: Sign in to confirm you\u{fffd}\u{fffd}re not a bot."), "network");
@@ -536,12 +549,29 @@ mod tests {
     }
 
     #[test]
+    fn 錯誤分類_看得懂的原因() {
+        // 網址少了幾碼（2026-12-16 回報 bf312f1a）
+        assert_eq!(code("ERROR: [youtube:truncated_id] dQw4w9Wg: Incomplete YouTube ID dQw4w9Wg. URL https://www.youtube.com/watch?v=dQw4w9Wg looks truncated."), "bad_url");
+        assert_eq!(code("ERROR: Unsupported URL: https://www.youtube.com/watch?v=dQw4w9&feature=youtu.be"), "bad_url");
+        assert_eq!(code("ERROR: [youtube] abc: Private video. Sign in if you've been granted access to this video"), "private");
+        assert_eq!(code("ERROR: [youtube] abc: Join this channel to get access to members-only content like this video, and other exclusive perks."), "members_only");
+        assert_eq!(code("ERROR: [youtube] abc: Video unavailable. The uploader has not made this video available in your country"), "region_locked");
+        assert_eq!(code("ERROR: [youtube] abc: This video is not available in your country."), "region_locked");
+        assert_eq!(code("ERROR: [youtube] abc: Video unavailable. This video has been removed by the uploader"), "not_found");
+        assert_eq!(code("ERROR: [youtube] abc: This video is no longer available because the YouTube account associated with this video has been terminated."), "not_found");
+        assert_eq!(code("ERROR: [youtube] aaaaaaaaaaa: This video is unavailable"), "not_found");
+        // 訊息要說怎麼做（不是 yt-dlp 的英文原文）
+        let f = classify(&Ctx { data: PathBuf::new(), ffmpeg: None, zh: true, site: YT }, "ERROR: [youtube:truncated_id] x: Incomplete YouTube ID x");
+        assert!(f.1.contains("分享") && !f.1.contains("ERROR"));
+    }
+
+    #[test]
     fn b站的錯誤() {
         let bili = Ctx { data: PathBuf::new(), ffmpeg: None, zh: true, site: Site { zh: "B 站", en: "Bilibili", classify: None } };
         let f = classify(&bili, "ERROR: [BiliBili] BV1xx: HTTP Error 412: Precondition Failed");
         assert_eq!((f.0, f.1.contains("B 站")), ("network", true));
         assert_eq!(classify(&bili, "ERROR: [BiliBili] BV1xx: This video is only available for premium members").0, "unavailable");
-        assert_eq!(classify(&bili, "ERROR: [BiliBili] BV1xx: The uploader has not made this video available in your country").0, "unavailable");
+        assert_eq!(classify(&bili, "ERROR: [BiliBili] BV1xx: The uploader has not made this video available in your country").0, "region_locked");
     }
 
     #[test]
