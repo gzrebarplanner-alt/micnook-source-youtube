@@ -4,7 +4,7 @@
     {
       "id": "youtube",
       "name": "YouTube",
-      "version": "1.0.12",
+      "version": "1.0.13",
       "author": "MicNook contributors",
       "license": "MIT",
       "summary": {
@@ -16,9 +16,9 @@
       },
       "homepage": "https://github.com/gzrebarplanner-alt/micnook-source-youtube",
       "terms": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/blob/main/TERMS.md",
-      "download": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/releases/download/v1.0.12/micnook-source-youtube-1.0.12.zip",
-      "sha256": "58638600a5fe5570c1e7524776636c5637b5eb489287716d876c87d4d5b9f6b0",
-      "size": 2129091
+      "download": "https://github.com/gzrebarplanner-alt/micnook-source-youtube/releases/download/v1.0.13/micnook-source-youtube-1.0.13.zip",
+      "sha256": "360b1a11cc8467c85ce6f085f79f0ff3bd1c40383feee58960e187c0da0f8f7c",
+      "size": 2133084
     },
     {
       "id": "bilibili",
