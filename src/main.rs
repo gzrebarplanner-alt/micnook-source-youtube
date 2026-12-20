@@ -57,11 +57,46 @@ fn search(ctx: &Ctx, a: &Value) -> R<Value> {
     Ok(json!({ "hits": hits, "more": more }))
 }
 
-/// 播放清單網址裡的歌（最多 PLAYLIST_MAX 首）；私人、已刪除的影片與直播不列
-const PLAYLIST_MAX: usize = 200;
+/// 播放清單網址裡的歌；私人、已刪除的影片與直播不列。
+/// 1.0.13 起分批讀：offset（從 0 算）、limit（一次幾首，預設 200、最多 500），回 more（後面還有）、paged（看得懂 offset 的新版來源）。
+/// 舊版 App 不帶 offset、limit：跟以前一樣只拿前 200 首
+const PLAYLIST_PAGE: usize = 200;
+const PLAYLIST_PAGE_MAX: usize = 500;
+/// YouTube 自動產生的合輯（list=RD…，「合輯」「Mix」）會一直接下去：只給前面這幾首
+const MIX_MAX: usize = 50;
+
+fn list_id(url: &str) -> &str {
+    url.split(['?', '&', '#']).find_map(|kv| kv.strip_prefix("list=")).unwrap_or("")
+}
+
+/// 是不是 YouTube 自動產生的合輯（播放清單 id 是 RD 開頭）
+fn is_mix(url: &str) -> bool {
+    list_id(url).starts_with("RD")
+}
+
+/// 合輯的「playlist?list=RD…」頁 YouTube 不給看（This playlist type is unviewable）：
+/// 「RD＋影片 id」的合輯改成從那支影片開始的網址才讀得到
+fn mix_url(url: &str) -> String {
+    let id = list_id(url);
+    match id.strip_prefix("RD") {
+        Some(v) if !url.contains("v=") && v.len() == 11 => format!("https://www.youtube.com/watch?v={v}&list={id}"),
+        _ => url.to_string(),
+    }
+}
+
 fn playlist(ctx: &Ctx, a: &Value) -> R<Value> {
     let url = a["input"].as_str().unwrap_or("").trim().to_string();
-    let items = format!("1:{PLAYLIST_MAX}");
+    let mix = is_mix(&url);
+    let offset = a["offset"].as_u64().unwrap_or(0) as usize;
+    let mut limit = a["limit"].as_u64().map(|n| n as usize).unwrap_or(PLAYLIST_PAGE).clamp(1, PLAYLIST_PAGE_MAX);
+    if mix {
+        if offset >= MIX_MAX {
+            return Ok(json!({ "title": "", "hits": [], "total": MIX_MAX, "more": false, "paged": true, "mix": true }));
+        }
+        limit = limit.min(MIX_MAX - offset);
+    }
+    let items = format!("{}:{}", offset + 1, offset + limit);
+    let url = if mix { mix_url(&url) } else { url };
     let o = ytdlp(ctx, &["-J", "--flat-playlist", "--yes-playlist", "--no-warnings", "--playlist-items", &items, &url])?;
     let j = parse(ctx, &o)?;
     if j["_type"].as_str() != Some("playlist") {
@@ -89,8 +124,11 @@ fn playlist(ctx: &Ctx, a: &Value) -> R<Value> {
             }))
         })
         .collect();
-    let total = j["playlist_count"].as_u64().unwrap_or(entries.len() as u64);
-    Ok(json!({ "title": j["title"].as_str().unwrap_or_default(), "hits": hits, "total": total }))
+    // 合輯沒有固定首數：當成就是前 MIX_MAX 首
+    let total = if mix { MIX_MAX as u64 } else { j["playlist_count"].as_u64().unwrap_or((offset + entries.len()) as u64) };
+    // 這批拿滿了、後面還有（不知道總數時當作還有）
+    let more = !mix && entries.len() >= limit && j["playlist_count"].as_u64().is_none_or(|n| offset + entries.len() < n as usize);
+    Ok(json!({ "title": j["title"].as_str().unwrap_or_default(), "hits": hits, "total": total, "more": more, "paged": true, "mix": mix }))
 }
 
 /// 頻道頁、播放清單頁（不是一支影片）：/@名字、/channel/、/c/、/user/、/playlist（沒有 v=）。先擋，不叫 yt-dlp 去讀整個頻道
@@ -155,6 +193,16 @@ mod tests {
         assert!(!not_a_video("https://www.youtube.com/shorts/abcdefghijk"));
         assert!(!not_a_video("yt:dQw4w9WgXcQ"));
     }
+
+    #[test]
+    fn 自動合輯認得出來() {
+        assert!(is_mix("https://www.youtube.com/watch?v=abc&list=RDabc&start_radio=1"));
+        assert!(is_mix("https://www.youtube.com/playlist?list=RDCLAK5uy_k"));
+        assert!(!is_mix("https://www.youtube.com/playlist?list=PLxxxx"));
+        assert!(!is_mix("https://www.youtube.com/playlist?list=OLAK5uy_x"));
+        assert_eq!(mix_url("https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ");
+        assert_eq!(mix_url("https://www.youtube.com/playlist?list=RDCLAK5uy_k"), "https://www.youtube.com/playlist?list=RDCLAK5uy_k");
+    }
 }
 
 /// 最高位元率的音訊（不重新編碼）
@@ -170,4 +218,3 @@ fn video(ctx: &Ctx, a: &Value) -> R<Value> {
     let p = fetch(ctx, &dir, "video", &["-f", &f, "-S", &s], &url_of(a["ref"].as_str().unwrap_or("")))?;
     Ok(json!({ "path": p }))
 }
-
